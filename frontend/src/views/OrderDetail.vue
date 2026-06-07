@@ -79,8 +79,8 @@
 <script setup>
 import { ref, onMounted, computed, markRaw } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import request from '../../api/request'
-import { useUserStore } from '../../stores/user'
+import request from '../api/request'
+import { useUserStore } from '../stores/user'
 import { ElMessage, ElIcon } from 'element-plus'
 import {
   ShoppingCart,
