@@ -40,3 +40,13 @@ INSERT INTO orders (order_no, customer_id, worker_id, service_id, address, conta
 INSERT INTO worker_schedules (worker_id, work_date, start_time, end_time, is_available, created_at) VALUES
 (2, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '08:00', '18:00', 1, NOW()),
 (3, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '09:00', '19:00', 1, NOW());
+
+-- OrderStatusLogs for sample orders
+INSERT INTO order_status_logs (order_id, status, operator_id, operator_name, remark, created_at) VALUES
+(1, 'pending', 4, '张先生', '客户下单', NOW()),
+(1, 'assigned', 1, '管理员', '管理员分配工人：王阿姨', DATE_ADD(NOW(), INTERVAL 5 MINUTE)),
+(1, 'accepted', 2, '王阿姨', '工人已接受订单', DATE_ADD(NOW(), INTERVAL 10 MINUTE)),
+(1, 'in_service', 2, '王阿姨', '工人开始服务', DATE_ADD(NOW(), INTERVAL 1 DAY)),
+(1, 'completed', 2, '王阿姨', '工人完成服务', DATE_ADD(NOW(), INTERVAL 1 DAY + INTERVAL 2 HOUR)),
+(1, 'reviewed', 4, '张先生', '客户评价：5星，服务非常满意', DATE_ADD(NOW(), INTERVAL 1 DAY + INTERVAL 3 HOUR)),
+(2, 'pending', 4, '张先生', '客户下单', NOW());

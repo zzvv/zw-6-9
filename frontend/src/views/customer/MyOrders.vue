@@ -12,9 +12,10 @@
         </template>
       </el-table-column>
       <el-table-column prop="total_amount" label="金额" width="100" />
-      <el-table-column label="操作" width="120">
+      <el-table-column label="操作" width="200">
         <template #default="{ row }">
-          <el-button v-if="row.status === 'completed' && !row.rating" size="small" @click="openReview(row)">评价</el-button>
+          <el-button size="small" @click="viewDetail(row)">详情</el-button>
+          <el-button v-if="row.status === 'completed' && !row.rating" size="small" type="primary" @click="openReview(row)">评价</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -38,9 +39,11 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import request from '../../api/request'
 import { ElMessage } from 'element-plus'
 
+const router = useRouter()
 const orders = ref([])
 const dialogVisible = ref(false)
 const currentOrder = ref(null)
@@ -63,6 +66,10 @@ function openReview(row) {
   currentOrder.value = row
   reviewForm.value = { rating: 5, review: '' }
   dialogVisible.value = true
+}
+
+function viewDetail(row) {
+  router.push('/orders/' + row.id)
 }
 
 async function submitReview() {

@@ -13,11 +13,14 @@ const routes = [
       { path: '/services', component: () => import('../views/customer/ServiceList.vue') },
       { path: '/services/:id', component: () => import('../views/customer/ServiceDetail.vue') },
       { path: '/orders', component: () => import('../views/customer/MyOrders.vue') },
+      { path: '/orders/:id', component: () => import('../views/OrderDetail.vue') },
       { path: '/worker/orders', component: () => import('../views/worker/MyTasks.vue') },
+      { path: '/worker/orders/:id', component: () => import('../views/OrderDetail.vue') },
       { path: '/worker/schedule', component: () => import('../views/worker/Schedule.vue') },
       { path: '/admin/stats', component: () => import('../views/admin/Stats.vue') },
       { path: '/admin/users', component: () => import('../views/admin/Users.vue') },
       { path: '/admin/orders', component: () => import('../views/admin/Orders.vue') },
+      { path: '/admin/orders/:id', component: () => import('../views/OrderDetail.vue') },
       { path: '/admin/categories', component: () => import('../views/admin/Categories.vue') },
       { path: '/admin/services', component: () => import('../views/admin/Services.vue') }
     ]

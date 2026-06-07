@@ -83,3 +83,13 @@ class WorkerSchedule(Base):
     end_time = Column(String(10), nullable=False)
     is_available = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.now)
+
+class OrderStatusLog(Base):
+    __tablename__ = "order_status_logs"
+    id = Column(Integer, primary_key=True, index=True)
+    order_id = Column(Integer, ForeignKey("orders.id"), nullable=False)
+    status = Column(String(20), nullable=False)
+    operator_id = Column(Integer, ForeignKey("users.id"))
+    operator_name = Column(String(50))
+    remark = Column(Text)
+    created_at = Column(DateTime, default=datetime.now)

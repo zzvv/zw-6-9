@@ -4,11 +4,37 @@ from sqlalchemy import func
 from datetime import datetime, timedelta
 from typing import List
 from app.core.database import get_db
-from app.dependencies import require_role
-from app.models import User, WorkerProfile, ServiceCategory, Service, Order, WorkerSchedule
-from app.schemas import CategoryBase, CategoryOut, ServiceBase, ServiceOut, StatsOut
+from app.dependencies import get_current_user, require_role
+from app.models import User, WorkerProfile, ServiceCategory, Service, Order, WorkerSchedule, OrderStatusLog
+from app.schemas import CategoryBase, CategoryOut, ServiceBase, ServiceOut, StatsOut, OrderDetailOut, StatusUpdateInput
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
+
+def add_status_log(db: Session, order_id: int, status: str, operator: User = None, remark: str = None):
+    log = OrderStatusLog(
+        order_id=order_id,
+        status=status,
+        operator_id=operator.id if operator else None,
+        operator_name=operator.real_name or operator.username if operator else None,
+        remark=remark
+    )
+    db.add(log)
+    db.commit()
+
+def build_order_out(order: Order, db: Session) -> dict:
+    data = {c.name: getattr(order, c.name) for c in order.__table__.columns}
+    svc = db.query(Service).filter(Service.id == order.service_id).first()
+    if svc:
+        data["service_name"] = svc.name
+    if order.worker_id:
+        w = db.query(User).filter(User.id == order.worker_id).first()
+        if w:
+            data["worker_name"] = w.real_name or w.username
+    if order.customer_id:
+        c = db.query(User).filter(User.id == order.customer_id).first()
+        if c:
+            data["customer_name"] = c.real_name or c.username
+    return data
 
 @router.get("/stats", response_model=StatsOut)
 def stats(db: Session = Depends(get_db), _=Depends(require_role("admin"))):
@@ -59,16 +85,29 @@ def list_orders(status: str = None, db: Session = Depends(get_db), _=Depends(req
     if status:
         q = q.filter(Order.status == status)
     orders = q.order_by(Order.created_at.desc()).all()
-    return [{"id": o.id, "order_no": o.order_no, "status": o.status, "address": o.address, "service_date": o.service_date, "created_at": o.created_at, "customer_id": o.customer_id, "worker_id": o.worker_id} for o in orders]
+    return [build_order_out(o, db) for o in orders]
+
+@router.get("/orders/{oid}", response_model=OrderDetailOut)
+def admin_get_order(oid: int, db: Session = Depends(get_db), current_user: User = Depends(require_role("admin"))):
+    order = db.query(Order).filter(Order.id == oid).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    result = build_order_out(order, db)
+    logs = db.query(OrderStatusLog).filter(OrderStatusLog.order_id == order.id).order_by(OrderStatusLog.created_at.asc()).all()
+    result["status_logs"] = logs
+    return result
 
 @router.post("/orders/{oid}/assign", response_model=dict)
-def assign_order(oid: int, worker_id: int, db: Session = Depends(get_db), _=Depends(require_role("admin"))):
+def assign_order(oid: int, worker_id: int, data: StatusUpdateInput = None, db: Session = Depends(get_db), current_user: User = Depends(require_role("admin"))):
     order = db.query(Order).filter(Order.id == oid).first()
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     order.worker_id = worker_id
     order.status = "assigned"
     db.commit()
+    worker = db.query(User).filter(User.id == worker_id).first()
+    worker_name = worker.real_name or worker.username if worker else ""
+    add_status_log(db, order.id, "assigned", current_user, (data.remark if data and data.remark else f"管理员分配工人：{worker_name}"))
     return {"message": "Assigned"}
 
 @router.post("/categories", response_model=CategoryOut)

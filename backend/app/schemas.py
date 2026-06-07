@@ -82,6 +82,17 @@ class OrderCreate(BaseModel):
     service_date: datetime
     remark: Optional[str] = None
 
+class OrderStatusLogOut(BaseModel):
+    id: int
+    order_id: int
+    status: str
+    operator_id: Optional[int] = None
+    operator_name: Optional[str] = None
+    remark: Optional[str] = None
+    created_at: datetime
+    class Config:
+        from_attributes = True
+
 class OrderOut(BaseModel):
     id: int
     order_no: str
@@ -90,6 +101,7 @@ class OrderOut(BaseModel):
     service_id: int
     service_name: Optional[str] = None
     worker_name: Optional[str] = None
+    customer_name: Optional[str] = None
     address: str
     contact_name: Optional[str] = None
     contact_phone: Optional[str] = None
@@ -105,9 +117,15 @@ class OrderOut(BaseModel):
     class Config:
         from_attributes = True
 
+class OrderDetailOut(OrderOut):
+    status_logs: List[OrderStatusLogOut] = []
+
 class ReviewInput(BaseModel):
     rating: int = Field(..., ge=1, le=5)
     review: Optional[str] = None
+
+class StatusUpdateInput(BaseModel):
+    remark: Optional[str] = None
 
 class ScheduleBase(BaseModel):
     work_date: datetime

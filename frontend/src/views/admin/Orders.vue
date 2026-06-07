@@ -12,8 +12,9 @@
       <el-table-column prop="service_date" label="服务时间" width="160" />
       <el-table-column prop="customer_id" label="客户ID" width="80" />
       <el-table-column prop="worker_id" label="工人ID" width="80" />
-      <el-table-column label="操作" width="160">
+      <el-table-column label="操作" width="220">
         <template #default="{ row }">
+          <el-button size="small" @click="viewDetail(row)">详情</el-button>
           <el-button v-if="row.status === 'pending'" size="small" type="primary" @click="openAssign(row)">分配</el-button>
         </template>
       </el-table-column>
@@ -33,9 +34,11 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import request from '../../api/request'
 import { ElMessage } from 'element-plus'
 
+const router = useRouter()
 const orders = ref([])
 const workers = ref([])
 const dialogVisible = ref(false)
@@ -60,6 +63,10 @@ function openAssign(row) {
   currentOrder.value = row
   workerId.value = null
   dialogVisible.value = true
+}
+
+function viewDetail(row) {
+  router.push('/admin/orders/' + row.id)
 }
 
 async function submitAssign() {

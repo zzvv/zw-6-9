@@ -4,14 +4,40 @@ from datetime import datetime
 from typing import List
 from app.core.database import get_db
 from app.dependencies import get_current_user, require_role
-from app.models import Order, Service, User, WorkerProfile
-from app.schemas import OrderCreate, OrderOut, ReviewInput
+from app.models import Order, Service, User, WorkerProfile, OrderStatusLog
+from app.schemas import OrderCreate, OrderOut, OrderDetailOut, ReviewInput, StatusUpdateInput
 import random
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
 
 def generate_order_no():
     return "HK" + datetime.now().strftime("%Y%m%d%H%M%S") + str(random.randint(100, 999))
+
+def add_status_log(db: Session, order_id: int, status: str, operator: User = None, remark: str = None):
+    log = OrderStatusLog(
+        order_id=order_id,
+        status=status,
+        operator_id=operator.id if operator else None,
+        operator_name=operator.real_name or operator.username if operator else None,
+        remark=remark
+    )
+    db.add(log)
+    db.commit()
+
+def build_order_out(order: Order, db: Session) -> dict:
+    data = {c.name: getattr(order, c.name) for c in order.__table__.columns}
+    svc = db.query(Service).filter(Service.id == order.service_id).first()
+    if svc:
+        data["service_name"] = svc.name
+    if order.worker_id:
+        w = db.query(User).filter(User.id == order.worker_id).first()
+        if w:
+            data["worker_name"] = w.real_name or w.username
+    if order.customer_id:
+        c = db.query(User).filter(User.id == order.customer_id).first()
+        if c:
+            data["customer_name"] = c.real_name or c.username
+    return data
 
 @router.post("", response_model=OrderOut)
 def create_order(data: OrderCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -34,7 +60,9 @@ def create_order(data: OrderCreate, db: Session = Depends(get_db), current_user:
     db.add(order)
     db.commit()
     db.refresh(order)
-    return order
+    add_status_log(db, order.id, "pending", current_user, "客户下单")
+    db.refresh(order)
+    return build_order_out(order, db)
 
 @router.get("/my", response_model=List[OrderOut])
 def my_orders(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -43,14 +71,22 @@ def my_orders(db: Session = Depends(get_db), current_user: User = Depends(get_cu
         q = q.filter(Order.customer_id == current_user.id)
     elif current_user.role == "worker":
         q = q.filter(Order.worker_id == current_user.id)
-    return q.order_by(Order.created_at.desc()).all()
+    orders = q.order_by(Order.created_at.desc()).all()
+    return [build_order_out(o, db) for o in orders]
 
-@router.get("/{order_id}", response_model=OrderOut)
+@router.get("/{order_id}", response_model=OrderDetailOut)
 def get_order(order_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
-    return order
+    if current_user.role == "customer" and order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    if current_user.role == "worker" and order.worker_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    result = build_order_out(order, db)
+    logs = db.query(OrderStatusLog).filter(OrderStatusLog.order_id == order.id).order_by(OrderStatusLog.created_at.asc()).all()
+    result["status_logs"] = logs
+    return result
 
 @router.post("/{order_id}/review", response_model=OrderOut)
 def review_order(order_id: int, data: ReviewInput, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -60,6 +96,7 @@ def review_order(order_id: int, data: ReviewInput, db: Session = Depends(get_db)
     order.rating = data.rating
     order.review = data.review
     db.commit()
+    add_status_log(db, order.id, "reviewed", current_user, f"客户评价：{data.rating}星" + (f"，{data.review}" if data.review else ""))
     if order.worker_id:
         profile = db.query(WorkerProfile).filter(WorkerProfile.user_id == order.worker_id).first()
         if profile:
@@ -68,4 +105,4 @@ def review_order(order_id: int, data: ReviewInput, db: Session = Depends(get_db)
             profile.rating = sum(all_ratings) / len(all_ratings) if all_ratings else 5.0
             db.commit()
     db.refresh(order)
-    return order
+    return build_order_out(order, db)

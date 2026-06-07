@@ -11,8 +11,9 @@
           <el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="200">
+      <el-table-column label="操作" width="280">
         <template #default="{ row }">
+          <el-button size="small" @click="viewDetail(row)">详情</el-button>
           <el-button v-if="row.status === 'assigned'" size="small" type="primary" @click="action(row, 'accept')">接受</el-button>
           <el-button v-if="row.status === 'accepted'" size="small" type="primary" @click="action(row, 'start')">开始服务</el-button>
           <el-button v-if="row.status === 'in_service'" size="small" type="success" @click="action(row, 'complete')">完成</el-button>
@@ -24,9 +25,11 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import request from '../../api/request'
 import { ElMessage } from 'element-plus'
 
+const router = useRouter()
 const orders = ref([])
 
 onMounted(async () => {
@@ -46,5 +49,9 @@ async function action(row, type) {
   await request.post('/worker/orders/' + row.id + '/' + type)
   ElMessage.success('操作成功')
   orders.value = await request.get('/worker/orders')
+}
+
+function viewDetail(row) {
+  router.push('/worker/orders/' + row.id)
 }
 </script>
